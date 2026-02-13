@@ -1,0 +1,72 @@
+/**
+ * 웹 앱 접속 시 실행되는 함수 (GET 요청 처리)
+ */
+function doGet() {
+  // index.html 파일을 렌더링하여 반환합니다.
+  return HtmlService.createHtmlOutputFromFile('index')
+    .setTitle('교육 만족도 설문조사')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/**
+ * 설문 응답 데이터를 구글 시트에 저장하는 함수
+ * @param {Object} formData 사용자가 입력한 데이터 객체
+ */
+function submitSurvey(formData) {
+  try {
+    // 현재 스크립트가 포함된 구글 시트를 가져옵니다.
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName('교육응답결과');
+    
+    // '교육응답결과' 시트가 없다면 새로 생성하고 초기 설정을 합니다.
+    if (!sheet) {
+      sheet = ss.insertSheet('교육응답결과');
+      
+      // 저장할 항목 정의 (헤더)
+      const headers = [
+        '타임스탬프', 
+        '참여일', 
+        '과정명', 
+        '새롭게 알게 된 점', 
+        '소감', 
+        '꼭 적용하고 싶은 점'
+      ];
+      
+      // 첫 번째 행에 헤더 추가
+      sheet.appendRow(headers);
+      
+      // 헤더 스타일링 (연한 초록색 배경, 굵은 글씨, 가운데 정렬)
+      const headerRange = sheet.getRange(1, 1, 1, headers.length);
+      headerRange.setBackground('#ecfdf5')
+                 .setFontWeight('bold')
+                 .setHorizontalAlignment('center');
+      
+      // 첫 번째 행 틀 고정 (스크롤 시 헤더 유지)
+      sheet.setFrozenRows(1);
+      
+      // 열 너비 자동 조정
+      sheet.setColumnWidth(1, 180); // 타임스탬프 열
+      for (let i = 2; i <= headers.length; i++) {
+        sheet.setColumnWidth(i, 200);
+      }
+    }
+    
+    // 데이터 행 추가 (formData 객체의 키값은 HTML의 name 속성과 일치해야 함)
+    sheet.appendRow([
+      new Date(), // 제출 시각
+      formData.participationDate,
+      formData.courseName,
+      formData.newLearnings,
+      formData.impressions,
+      formData.toApply
+    ]);
+    
+    return { success: true, message: '시트에 성공적으로 저장되었습니다.' };
+    
+  } catch (error) {
+    // 에러 발생 시 로그 기록 및 클라이언트에 에러 전달
+    Logger.log('Error saving to sheet: ' + error.toString());
+    return { success: false, message: '저장 중 오류가 발생했습니다: ' + error.toString() };
+  }
+}
